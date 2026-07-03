@@ -17,10 +17,10 @@
 Logic App API connections (Microsoft.Web/connections) with managed identity and oAuth done right,
 via azapi.
 
-[![CI](https://github.com/libre-devops/terraform-azurerm-api-connection/actions/workflows/ci.yml/badge.svg)](https://github.com/libre-devops/terraform-azurerm-api-connection/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/github/v/release/libre-devops/terraform-azurerm-api-connection?sort=semver&label=release)](https://github.com/libre-devops/terraform-azurerm-api-connection/releases/latest)
+[![CI](https://github.com/libre-devops/terraform-azapi-api-connection/actions/workflows/ci.yml/badge.svg)](https://github.com/libre-devops/terraform-azapi-api-connection/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/libre-devops/terraform-azapi-api-connection?sort=semver&label=release)](https://github.com/libre-devops/terraform-azapi-api-connection/releases/latest)
 [![Terraform Registry](https://img.shields.io/badge/registry-libre--devops-7B42BC?logo=terraform&logoColor=white)](https://registry.terraform.io/namespaces/libre-devops)
-[![License](https://img.shields.io/github/license/libre-devops/terraform-azurerm-api-connection)](./LICENSE)
+[![License](https://img.shields.io/github/license/libre-devops/terraform-azapi-api-connection)](./LICENSE)
 
 ---
 
@@ -52,7 +52,7 @@ any Logic App deployment.
 
 ```hcl
 module "api_connection" {
-  source  = "libre-devops/api-connection/azurerm"
+  source  = "libre-devops/api-connection/azapi"
   version = "~> 4.0"
 
   resource_group_id = module.rg.ids["rg-ldo-uks-prd-001"]

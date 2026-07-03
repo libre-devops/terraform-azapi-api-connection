@@ -44,7 +44,7 @@ module "tags" {
   owner           = "platform@example.com"
   deployed_branch = var.deployed_branch
   deployed_repo   = var.deployed_repo
-  additional_tags = { Application = "terraform-azurerm-api-connection" }
+  additional_tags = { Application = "terraform-azapi-api-connection" }
 }
 
 module "rg" {
@@ -152,22 +152,11 @@ No resources.
 
 | Name | Description | Type | Default | Required |
 |------|-------------|------|---------|:--------:|
-| <a name="input_aws_cloudtrail_role_arn"></a> [aws\_cloudtrail\_role\_arn](#input\_aws\_cloudtrail\_role\_arn) | The AWS role ARN for the CloudTrail connector (external id must be the workspace id). | `string` | `"arn:aws:iam::123456789012:role/SentinelCloudTrail"` | no |
-| <a name="input_aws_s3_role_arn"></a> [aws\_s3\_role\_arn](#input\_aws\_s3\_role\_arn) | The AWS role ARN for the S3 connector (OIDC\_ prefixed when using web identity). | `string` | `"arn:aws:iam::123456789012:role/OIDC_SentinelS3"` | no |
-| <a name="input_aws_s3_sqs_urls"></a> [aws\_s3\_sqs\_urls](#input\_aws\_s3\_sqs\_urls) | The SQS queue URLs the S3 connector reads notifications from. | `list(string)` | <pre>[<br/>  "https://sqs.eu-west-1.amazonaws.com/123456789012/flowlogs"<br/>]</pre> | no |
 | <a name="input_deployed_branch"></a> [deployed\_branch](#input\_deployed\_branch) | Git branch the deployment came from. Auto-filled in CI from TF\_VAR\_deployed\_branch. | `string` | `""` | no |
 | <a name="input_deployed_repo"></a> [deployed\_repo](#input\_deployed\_repo) | Repository URL the deployment came from. Auto-filled in CI from TF\_VAR\_deployed\_repo. | `string` | `""` | no |
-| <a name="input_enable_external_connectors"></a> [enable\_external\_connectors](#input\_enable\_external\_connectors) | Create the AWS and TAXII connectors. Off by default: Azure validates the AWS role against a real AWS account and polls the TAXII server at create. | `bool` | `false` | no |
-| <a name="input_enable_fusion_rule"></a> [enable\_fusion\_rule](#input\_enable\_fusion\_rule) | Manage the Fusion rule. Off by default: Sentinel pre-enables BuiltInFusion on every new workspace, so a net-new create conflicts (import it instead on real workspaces). | `bool` | `false` | no |
-| <a name="input_enable_licensed_connectors"></a> [enable\_licensed\_connectors](#input\_enable\_licensed\_connectors) | Create the Defender for Endpoint and Defender XDR connectors. Off by default: they fail with 401 InvalidLicense on tenants without those licenses. | `bool` | `false` | no |
-| <a name="input_enable_mlba_rule"></a> [enable\_mlba\_rule](#input\_enable\_mlba\_rule) | Create the MLBA rule. Off by default: MLBA templates only exist in workspaces already fed by the matching connector. | `bool` | `false` | no |
 | <a name="input_loc"></a> [loc](#input\_loc) | Outfix: short Azure region code used in resource names (for example uks). | `string` | `"uks"` | no |
-| <a name="input_mlba_template_guid"></a> [mlba\_template\_guid](#input\_mlba\_template\_guid) | The MLBA alert rule template GUID to enable when enable\_mlba\_rule is true (read it from your workspace's alert rule templates). | `string` | `"fa118b98-de46-4e94-87f9-8e6d5060b60b"` | no |
 | <a name="input_regions"></a> [regions](#input\_regions) | Map of short region codes to Azure region slugs. | `map(string)` | <pre>{<br/>  "eus": "eastus",<br/>  "euw": "westeurope",<br/>  "uks": "uksouth",<br/>  "ukw": "ukwest"<br/>}</pre> | no |
 | <a name="input_short"></a> [short](#input\_short) | Infix: short product code used in resource names. | `string` | `"ldo"` | no |
-| <a name="input_taxii_api_root_url"></a> [taxii\_api\_root\_url](#input\_taxii\_api\_root\_url) | The TAXII 2.x API root URL. | `string` | `"https://taxii.example.com/api/v21/"` | no |
-| <a name="input_taxii_collection_id"></a> [taxii\_collection\_id](#input\_taxii\_collection\_id) | The TAXII collection id to poll. | `string` | `"0aba3e12-0000-4000-8000-000000000001"` | no |
-| <a name="input_taxii_password"></a> [taxii\_password](#input\_taxii\_password) | The TAXII password (paired with the connector's user\_name). | `string` | `"change-me"` | no |
 
 ## Outputs
 
