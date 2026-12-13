@@ -44,7 +44,7 @@ This module drives the resource through azapi instead:
 - **Managed APIs by short name.** `managed_api_name = "office365"` resolves against the
   subscription and region; a full `managed_api_id` binds custom connectors.
 
-Requires Terraform >= 1.9, azapi >= 2.0, and azurerm >= 4.0 (for its client-side
+Requires Terraform >= 1.17, azapi >= 2.0, and azurerm >= 5.0 (for its client-side
 `parse_resource_id` function only). Pairs with the sentinel-automation-rule module (playbooks) and
 any Logic App deployment.
 
@@ -53,7 +53,7 @@ any Logic App deployment.
 ```hcl
 module "api_connection" {
   source  = "libre-devops/api-connection/azapi"
-  version = "~> 4.0"
+  version = "~> 5.0"
 
   resource_group_id = module.rg.ids["rg-ldo-uks-prd-001"]
   location          = "uksouth"
@@ -84,6 +84,17 @@ module "api_connection" {
   }
 }
 ```
+
+## Upgrading from 4.x
+
+Version 5 of this module requires azurerm `>= 5.0.0, < 6.0.0`, following the estate's azurerm major.
+The module uses azurerm only for `parse_resource_id`, which azurerm 5 did not change, and the
+connections themselves are azapi resources, so the inputs are the same and a 4.x call works
+unchanged. azurerm 5.16's `azurerm_api_connection` still has no managed identity auth or parameter
+value sets, so the module stays on azapi.
+
+azurerm 5 also registers no resource providers by default. The subscription needs `Microsoft.Web`
+registered; list it in the azurerm provider's `resource_providers_to_register`, as the examples do.
 
 ## Examples
 
