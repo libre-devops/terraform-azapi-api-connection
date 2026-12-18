@@ -14,11 +14,12 @@
 
 # Complete example
 
-Every feature of the module. A CSV file watchlist exercising the full attribute surface (display
-name, ISO8601 retention, description, labels), an inline CSV with deliberately messy spacing that
-the trim pipeline cleans on import, and a native-items watchlist, all wired through the sentinel
-module's onboarding_id so the onboarding ordering is explicit. Run it with `just e2e complete`,
-which applies the stack then always destroys it.
+Every feature of the module. A managed identity connection (Microsoft Sentinel, as a playbook uses),
+an oAuth connection created unauthenticated for portal consent (Office 365), a key-based connection
+fed a real storage account key through the sensitive `parameter_values` variable, a connection bound
+by full managed API id, and a Logic App Standard (V2) connection with an access policy for a
+user-assigned identity standing in for the app's identity. Run it with `just e2e complete`, which
+applies the stack then always destroys it.
 
 [![Terraform Registry](https://img.shields.io/badge/registry-libre--devops-7B42BC?logo=terraform&logoColor=white)](https://registry.terraform.io/namespaces/libre-devops)
 
@@ -29,11 +30,13 @@ which applies the stack then always destroys it.
 # Every feature of the module: a managed identity connection (Sentinel, as a playbook uses), an
 # oAuth connection created unauthenticated for portal consent (Office 365), a key-based connection
 # fed a real storage account key through the sensitive parameter_values variable plus a non-secret
-# account name, and a connection bound by full managed API id. Applied then destroyed in one CI run.
+# account name, a connection bound by full managed API id, and a Logic App Standard (V2) connection
+# with its access policy. Applied then destroyed in one CI run.
 locals {
   location = lookup(var.regions, var.loc, "uksouth")
   rg_name  = "rg-${var.short}-${var.loc}-${terraform.workspace}-002"
   sa_name  = "st${var.short}${var.loc}${terraform.workspace}apic02"
+  id_name  = "id-${var.short}-apic-${var.loc}-${terraform.workspace}-002"
 }
 
 module "tags" {
@@ -67,6 +70,22 @@ module "storage" {
 
   storage_accounts = {
     (local.sa_name) = {}
+  }
+}
+
+# A user-assigned identity standing in for a Logic App Standard's identity: the V2 connection's
+# access policy grants it, so the example exercises the access policy without the cost of a
+# Workflow Standard plan. With a real app, grant its identity_principal_ids output instead.
+module "identity" {
+  source  = "libre-devops/user-assigned-managed-identity/azurerm"
+  version = "~> 5.0"
+
+  resource_group_id = module.rg.ids[local.rg_name]
+  location          = local.location
+  tags              = module.tags.tags
+
+  user_assigned_identities = {
+    (local.id_name) = {}
   }
 }
 
@@ -112,6 +131,19 @@ module "api_connection" {
       managed_api_id       = "/subscriptions/${split("/", module.rg.ids[local.rg_name])[2]}/providers/Microsoft.Web/locations/${local.location}/managedApis/keyvault"
       use_managed_identity = true
     }
+
+    # Logic App Standard: a V2 connection, which returns a connectionRuntimeUrl and is usable only
+    # by the identities its access policies grant. The tenant defaults to azapi's own.
+    "azuresentinel-std" = {
+      managed_api_name     = "azuresentinel"
+      display_name         = "Microsoft Sentinel (Logic App Standard)"
+      kind                 = "V2"
+      use_managed_identity = true
+
+      access_policies = {
+        "logic-app" = { object_id = module.identity.principal_ids[local.id_name] }
+      }
+    }
   }
 
   parameter_values = {
@@ -140,6 +172,7 @@ No providers.
 | Name | Source | Version |
 | ---- | ------ | ------- |
 | <a name="module_api_connection"></a> [api\_connection](#module\_api\_connection) | ../../ | n/a |
+| <a name="module_identity"></a> [identity](#module\_identity) | libre-devops/user-assigned-managed-identity/azurerm | ~> 5.0 |
 | <a name="module_rg"></a> [rg](#module\_rg) | libre-devops/rg/azurerm | ~> 5.0 |
 | <a name="module_storage"></a> [storage](#module\_storage) | libre-devops/storage-account/azurerm | ~> 5.0 |
 | <a name="module_tags"></a> [tags](#module\_tags) | libre-devops/tags/azurerm | ~> 4.0 |
@@ -164,4 +197,5 @@ No resources.
 | ---- | ----------- |
 | <a name="output_api_connection_ids_zipmap"></a> [api\_connection\_ids\_zipmap](#output\_api\_connection\_ids\_zipmap) | Map of connection name to { name, id }. |
 | <a name="output_api_connections"></a> [api\_connections](#output\_api\_connections) | Map of connection name to its curated object (id, api metadata, statuses, auth type). |
+| <a name="output_standard_managed_api_connections"></a> [standard\_managed\_api\_connections](#output\_standard\_managed\_api\_connections) | The V2 connections in the shape the logic-app-standard-workflows module's managed\_api\_connections input takes. |
 <!-- END_TF_DOCS -->

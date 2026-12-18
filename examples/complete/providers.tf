@@ -6,6 +6,7 @@ provider "azurerm" {
 
   # azurerm 5 registers no resource providers by default: list the ones this example uses.
   resource_providers_to_register = [
+    "Microsoft.ManagedIdentity",
     "Microsoft.Storage",
     "Microsoft.Web",
   ]

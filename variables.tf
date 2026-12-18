@@ -1,3 +1,14 @@
+variable "access_policy_api_version" {
+  description = "The Microsoft.Web/connections/accessPolicies API version azapi drives for V2 connection access policies. azapi's embedded schema has no accessPolicies type, so these requests are never schema validated, whatever schema_validation_enabled says."
+  type        = string
+  default     = "2016-06-01"
+
+  validation {
+    condition     = can(regex("^\\d{4}-\\d{2}-\\d{2}(-preview)?$", var.access_policy_api_version))
+    error_message = "access_policy_api_version must look like 2016-06-01."
+  }
+}
+
 variable "api_connections" {
   description = <<DESC
 API connections (Microsoft.Web/connections, the credential half of a Logic App connector) keyed by
@@ -18,6 +29,17 @@ Authentication, one of three shapes:
 
 Parameter values, timestamps, and Azure-managed API metadata are ignored after create, so portal
 consent flows and service-side updates never fight Terraform.
+
+Connection kind, for the app that consumes the connection:
+- `kind = "V1"` (default): a Logic App Consumption connection. The request body is exactly what
+  5.0.x sent (no kind property), so existing connections plan no change.
+- `kind = "V2"`: a Logic App Standard connection. ARM returns its connectionRuntimeUrl, which
+  goes into the app's connections.json, and the app can use it only once an access policy grants
+  the app's managed identity.
+
+`access_policies` (V2 only) are the Microsoft.Web/connections/accessPolicies children, keyed by a
+label of your choice: `object_id` is the principal (normally the Standard app's system-assigned
+identity principal id), and `tenant_id` defaults to the tenant azapi authenticates to.
 DESC
 
   type = map(object({
@@ -34,6 +56,12 @@ DESC
 
     non_secret_parameter_values = optional(map(string))
     custom_parameter_values     = optional(map(string))
+
+    kind = optional(string, "V1")
+    access_policies = optional(map(object({
+      object_id = string
+      tenant_id = optional(string)
+    })), {})
 
     tags = optional(map(string))
   }))
@@ -53,12 +81,41 @@ DESC
     condition     = alltrue([for name in keys(var.api_connections) : can(regex("^[0-9a-zA-Z][0-9a-zA-Z-_.]{0,79}$", name))])
     error_message = "Each connection name (map key) must be 1 to 80 characters, alphanumeric with dashes, underscores, and dots, starting alphanumeric."
   }
+
+  validation {
+    condition     = alltrue([for c in values(var.api_connections) : contains(["V1", "V2"], c.kind)])
+    error_message = "Each connection kind must be V1 (Logic App Consumption, the default) or V2 (Logic App Standard)."
+  }
+
+  # Microsoft documents access policies for V2 connections (Logic App Standard) only; a Consumption
+  # app reaches its V1 connection through the workflow's $connections parameter and needs none.
+  # Catch the mix-up at plan rather than at the PUT.
+  validation {
+    condition     = alltrue([for c in values(var.api_connections) : c.kind == "V2" || length(c.access_policies) == 0])
+    error_message = "access_policies are for V2 connections (Logic App Standard) only: set kind = \"V2\" on the connection, or drop its access_policies. A Logic App Consumption connection (V1) needs no access policy."
+  }
+
+  validation {
+    condition = alltrue(flatten([
+      for c in values(var.api_connections) : [
+        for p in values(c.access_policies) :
+        can(regex("^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$", p.object_id)) &&
+        (p.tenant_id == null || can(regex("^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$", p.tenant_id)))
+      ]
+    ]))
+    error_message = "Each access policy object_id (and tenant_id, when set) must be a GUID: the principal's object id, such as a Logic App Standard system-assigned identity principal id."
+  }
 }
 
 variable "api_version" {
   description = "The Microsoft.Web/connections API version azapi drives."
   type        = string
   default     = "2016-06-01"
+
+  validation {
+    condition     = can(regex("^\\d{4}-\\d{2}-\\d{2}(-preview)?$", var.api_version))
+    error_message = "api_version must look like 2016-06-01."
+  }
 }
 
 variable "location" {
@@ -86,7 +143,7 @@ variable "resource_group_id" {
 }
 
 variable "schema_validation_enabled" {
-  description = "Whether azapi validates the request body against its embedded ARM schema before sending it. Off by default: the embedded 2016-06-01 connections schema does not model parameterValueType (managed identity) or parameterValueSet (oAuth) even though ARM accepts both."
+  description = "Whether azapi validates the connection request body against its embedded ARM schema before sending it. Off by default: the embedded 2016-06-01 connections schema does not model parameterValueType (managed identity), parameterValueSet (oAuth) or the V2 kind even though ARM accepts all three. Access policies are never schema validated (azapi has no schema for them)."
   type        = bool
   default     = false
 }

@@ -160,3 +160,111 @@ run "rejects_wrong_rg_id" {
 
   expect_failures = [var.resource_group_id]
 }
+
+# The 5.0.x request, byte for byte. Every existing caller is V1 (the default), so the body and the
+# exported response fields must be exactly what 5.0.x sent, or every existing connection would plan
+# an update. The same assertions pass against the 5.0.0 code.
+run "v1_body_unchanged" {
+  command = apply
+
+  variables {
+    api_connections = {
+      "sentinel-mi" = {
+        managed_api_name     = "azuresentinel"
+        use_managed_identity = true
+      }
+
+      "office365-oauth" = {
+        managed_api_name    = "office365"
+        parameter_value_set = { name = "oauthMI", values = { tenant = "contoso" } }
+      }
+
+      "storage-key" = {
+        managed_api_name            = "azureblob"
+        non_secret_parameter_values = { accountName = "stldoukstst001" }
+        custom_parameter_values     = { environment = "tst" }
+      }
+    }
+
+    parameter_values = {
+      "storage-key" = { accessKey = "base64secret==" }
+    }
+  }
+
+  assert {
+    condition = jsonencode(azapi_resource.this["sentinel-mi"].body) == jsonencode({
+      properties = {
+        api                = { id = "/subscriptions/00000000-0000-0000-0000-000000000000/providers/Microsoft.Web/locations/uksouth/managedApis/azuresentinel" }
+        displayName        = "sentinel-mi"
+        parameterValueType = "Alternative"
+      }
+    })
+    error_message = "A V1 managed identity connection body must be exactly the 5.0.x body (no kind)."
+  }
+
+  assert {
+    condition = jsonencode(azapi_resource.this["office365-oauth"].body) == jsonencode({
+      properties = {
+        api               = { id = "/subscriptions/00000000-0000-0000-0000-000000000000/providers/Microsoft.Web/locations/uksouth/managedApis/office365" }
+        displayName       = "office365-oauth"
+        parameterValueSet = { name = "oauthMI", values = { tenant = { value = "contoso" } } }
+      }
+    })
+    error_message = "A V1 parameter value set connection body must be exactly the 5.0.x body (no kind)."
+  }
+
+  assert {
+    condition = jsonencode(azapi_resource.this["storage-key"].body) == jsonencode({
+      properties = {
+        api                      = { id = "/subscriptions/00000000-0000-0000-0000-000000000000/providers/Microsoft.Web/locations/uksouth/managedApis/azureblob" }
+        displayName              = "storage-key"
+        parameterValues          = { accessKey = "base64secret==" }
+        customParameterValues    = { environment = "tst" }
+        nonSecretParameterValues = { accountName = "stldoukstst001" }
+      }
+    })
+    error_message = "A V1 key-based connection body must be exactly the 5.0.x body (no kind)."
+  }
+
+  assert {
+    condition = alltrue([
+      for r in values(azapi_resource.this) :
+      jsonencode(r.response_export_values) == jsonencode(["properties.api", "properties.statuses", "properties.parameterValueType"])
+    ])
+    error_message = "V1 connections must export exactly the 5.0.x response fields."
+  }
+}
+
+# The outputs a V1-only caller sees: the new fields are there and empty, and nothing else is created.
+run "v1_outputs" {
+  command = apply
+
+  variables {
+    api_connections = {
+      "sentinel-mi" = {
+        managed_api_name     = "azuresentinel"
+        use_managed_identity = true
+      }
+    }
+  }
+
+  assert {
+    condition     = output.api_connections["sentinel-mi"].kind == "V1" && output.api_connections["sentinel-mi"].connection_runtime_url == null
+    error_message = "A V1 connection should report kind V1 and no runtime URL."
+  }
+
+  assert {
+    condition     = output.connection_runtime_urls == { "sentinel-mi" = null }
+    error_message = "connection_runtime_urls should map a V1 connection to null."
+  }
+
+  assert {
+    condition     = length(output.standard_managed_api_connections) == 0 && length(output.access_policy_ids) == 0
+    error_message = "A V1-only call should produce no Standard connections and no access policies."
+  }
+
+  assert {
+    condition     = length(azapi_resource.access_policy) == 0 && length(data.azapi_client_config.current) == 0
+    error_message = "A V1-only call must create no access policy and read no client config."
+  }
+}

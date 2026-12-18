@@ -14,10 +14,11 @@
 
 # Complete example
 
-Every feature of the module. A CSV file watchlist exercising the full attribute surface (display
-name, ISO8601 retention, description, labels), an inline CSV with deliberately messy spacing that
-the trim pipeline cleans on import, and a native-items watchlist, all wired through the sentinel
-module's onboarding_id so the onboarding ordering is explicit. Run it with `just e2e complete`,
-which applies the stack then always destroys it.
+Every feature of the module. A managed identity connection (Microsoft Sentinel, as a playbook uses),
+an oAuth connection created unauthenticated for portal consent (Office 365), a key-based connection
+fed a real storage account key through the sensitive `parameter_values` variable, a connection bound
+by full managed API id, and a Logic App Standard (V2) connection with an access policy for a
+user-assigned identity standing in for the app's identity. Run it with `just e2e complete`, which
+applies the stack then always destroys it.
 
 [![Terraform Registry](https://img.shields.io/badge/registry-libre--devops-7B42BC?logo=terraform&logoColor=white)](https://registry.terraform.io/namespaces/libre-devops)

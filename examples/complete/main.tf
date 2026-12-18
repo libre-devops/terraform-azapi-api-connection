@@ -1,11 +1,13 @@
 # Every feature of the module: a managed identity connection (Sentinel, as a playbook uses), an
 # oAuth connection created unauthenticated for portal consent (Office 365), a key-based connection
 # fed a real storage account key through the sensitive parameter_values variable plus a non-secret
-# account name, and a connection bound by full managed API id. Applied then destroyed in one CI run.
+# account name, a connection bound by full managed API id, and a Logic App Standard (V2) connection
+# with its access policy. Applied then destroyed in one CI run.
 locals {
   location = lookup(var.regions, var.loc, "uksouth")
   rg_name  = "rg-${var.short}-${var.loc}-${terraform.workspace}-002"
   sa_name  = "st${var.short}${var.loc}${terraform.workspace}apic02"
+  id_name  = "id-${var.short}-apic-${var.loc}-${terraform.workspace}-002"
 }
 
 module "tags" {
@@ -39,6 +41,22 @@ module "storage" {
 
   storage_accounts = {
     (local.sa_name) = {}
+  }
+}
+
+# A user-assigned identity standing in for a Logic App Standard's identity: the V2 connection's
+# access policy grants it, so the example exercises the access policy without the cost of a
+# Workflow Standard plan. With a real app, grant its identity_principal_ids output instead.
+module "identity" {
+  source  = "libre-devops/user-assigned-managed-identity/azurerm"
+  version = "~> 5.0"
+
+  resource_group_id = module.rg.ids[local.rg_name]
+  location          = local.location
+  tags              = module.tags.tags
+
+  user_assigned_identities = {
+    (local.id_name) = {}
   }
 }
 
@@ -83,6 +101,19 @@ module "api_connection" {
     "keyvault-by-id" = {
       managed_api_id       = "/subscriptions/${split("/", module.rg.ids[local.rg_name])[2]}/providers/Microsoft.Web/locations/${local.location}/managedApis/keyvault"
       use_managed_identity = true
+    }
+
+    # Logic App Standard: a V2 connection, which returns a connectionRuntimeUrl and is usable only
+    # by the identities its access policies grant. The tenant defaults to azapi's own.
+    "azuresentinel-std" = {
+      managed_api_name     = "azuresentinel"
+      display_name         = "Microsoft Sentinel (Logic App Standard)"
+      kind                 = "V2"
+      use_managed_identity = true
+
+      access_policies = {
+        "logic-app" = { object_id = module.identity.principal_ids[local.id_name] }
+      }
     }
   }
 
