@@ -14,8 +14,8 @@
 
 # Terraform Azure API Connection
 
-Logic App API connections (Microsoft.Web/connections) with managed identity and oAuth done right,
-via azapi.
+Logic App API connections (`Microsoft.Web/connections`) through azapi, with managed identity and
+oAuth authentication and the access policies a Logic App Standard needs.
 
 [![CI](https://github.com/libre-devops/terraform-azapi-api-connection/actions/workflows/ci.yml/badge.svg)](https://github.com/libre-devops/terraform-azapi-api-connection/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/libre-devops/terraform-azapi-api-connection?sort=semver&label=release)](https://github.com/libre-devops/terraform-azapi-api-connection/releases/latest)
@@ -26,10 +26,9 @@ via azapi.
 
 ## Overview
 
-API connections are the credential half of every Logic App connector, and the reason playbook
-deployments fight Terraform: the native `azurerm_api_connection` resource cannot express managed
-identity auth or the oAuth consent flow, and naive management makes every portal consent a diff.
-This module drives the resource through azapi instead:
+API connections are the credential half of every Logic App connector. This module manages them
+through azapi, so a connection can use managed identity auth or the oAuth consent flow, and a
+portal consent does not show up as a diff:
 
 - **Managed identity auth.** `use_managed_identity = true` sets `parameterValueType =
   "Alternative"`: no credentials stored, the consuming Logic App presents its identity. This is
@@ -43,8 +42,8 @@ This module drives the resource through azapi instead:
   shape would ignore.
 - **Managed APIs by short name.** `managed_api_name = "office365"` resolves against the
   subscription and region; a full `managed_api_id` binds custom connectors.
-- **Consumption and Standard.** Connections are V1 (Logic App Consumption) by default, exactly as
-  before. `kind = "V2"` builds a Logic App Standard connection, with the access policies that let
+- **Consumption and Standard.** Connections are V1 (Logic App Consumption) by default.
+  `kind = "V2"` builds a Logic App Standard connection, with the access policies that let
   the app's identity use it and an output that drops straight into the
   [logic-app-standard-workflows](https://github.com/libre-devops/terraform-azapi-logic-app-standard-workflows)
   module's `managed_api_connections`.
@@ -97,7 +96,7 @@ connection kinds, and the differences decide what the module creates:
 
 | | Consumption (`kind = "V1"`, the default) | Standard (`kind = "V2"`) |
 |---|---|---|
-| Request body | no `kind`, exactly as 5.0.x | `kind = "V2"` |
+| Request body | no `kind` | `kind = "V2"` |
 | Runtime URL | none | `properties.connectionRuntimeUrl`, which the app's `connections.json` points at |
 | Access policies | none: the module rejects them at plan | required: one per identity that uses the connection |
 | How the app finds it | the workflow's `$connections` parameter | an entry in `connections.json`, named by `referenceName` |
