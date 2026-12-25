@@ -258,7 +258,7 @@ every plan, whichever module or resource block a resource comes from.
 
 | Policy | Resource | What it asks for |
 |--------|----------|------------------|
-| `api_connection_without_stored_credentials` | `azapi_resource` | Leave out `parameterValues` and let the connection use a managed identity (`use_managed_identity` in the Libre DevOps module, or a `parameter_value_set` named `managedIdentityAuth` if the connector has several ways to sign in), so that no key is kept in the connection or in state. Ignore this for a connector that works only with a key. |
+| `api_connection_without_stored_credentials` | `azapi_resource` | Leave out `parameterValues`, and any secret in `parameterValueSet`, so that no key or password is kept in the connection or in state. Use a managed identity: `use_managed_identity` in the Libre DevOps module or, if the connector has several ways to sign in, a `parameter_value_set` for an identity, such as `managedIdentityAuth` for Blob Storage or `oauthMI` for Key Vault and SQL Server. Ignore this for a connector that works only with a key. |
 
 They warn and never stop a run, and the module works the same without them. To use them, copy the
 folder at a release tag into the repository behind your policy set, and raise `enforcement_level` on
